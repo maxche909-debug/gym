@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Тренировки">
+<meta name="theme-color" content="#090a0f">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>Тренировки</title>
+<style>
+  :root {
+    --bg: #090a0f;
+    --card: #12151e;
+    --card-sub: #1a1f2e;
+    --border: #242938;
+    --text: #f1f5f9;
+    --muted: #828ca3;
+    --accent: #3b82f6;
+    --accent-dim: rgba(59, 130, 246, 0.18);
+    --green: #10b981;
+    --green-dim: rgba(16, 185, 129, 0.18);
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --red-dim: rgba(239, 68, 68, 0.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Header */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(9, 10, 15, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: calc(11px + env(safe-area-inset-top)) 14px 11px;
+    display: flex; justify-content: space-between; align-items: center;
+    transition: border-color 0.25s;
+  }
+  header.flash { border-bottom-color: var(--green); }
+  .brand { font-size: 17px; font-weight: 700; letter-spacing: -0.4px; }
+  .brand span { color: var(--accent); font-weight: 600; font-size: 12px; margin-left: 4px; }
+
+  .timer-bar { display: flex; align-items: center; gap: 6px; }
+  .icon-btn {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    width: 32px; height: 32px; border-radius: 8px; font-size: 14px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .icon-btn.muted { color: var(--muted); opacity: 0.6; }
+  .t-preset {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    padding: 0 8px; height: 32px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    display: flex; align-items: center; cursor: pointer;
+  }
+  .t-preset.active { border-color: var(--accent); color: #fff; background: var(--accent-dim); }
+  .t-pill {
+    background: var(--card); border: 1px solid var(--border);
+    padding: 0 11px; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 700;
+    min-width: 64px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; font-variant-numeric: tabular-nums; transition: 0.2s;
+  }
+  .t-pill.running { background: var(--accent-dim); border-color: var(--accent); color: #60a5fa; }
+  .t-pill.done { background: var(--green-dim); border-color: var(--green); color: #34d399; }
+
+  /* Layout */
+  .container { padding: 14px; max-width: 580px; margin: 0 auto; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Top controls */
+  .top-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .mode-switch {
+    flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 3px; border-radius: 10px;
+  }
+  .mode-btn {
+    text-align: center; padding: 8px 4px; font-size: 12px; font-weight: 600;
+    color: var(--muted); border-radius: 7px; cursor: pointer; transition: 0.15s;
+  }
+  .mode-btn.active { background: var(--accent); color: #fff; }
+  .edit-toggle {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    padding: 0 12px; height: 38px; border-radius: 10px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .edit-toggle.active { background: var(--yellow); border-color: var(--yellow); color: #090a0f; }
+
+  /* Day Tabs */
+  .day-scroll { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .day-scroll::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex: 1; min-width: 96px; background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); padding: 9px 8px; border-radius: 10px; font-size: 12px;
+    font-weight: 600; text-align: center; cursor: pointer; transition: 0.15s;
+  }
+  .day-pill.active { border-color: var(--accent); color: #fff; background: var(--card-sub); box-shadow: inset 0 0 0 1px var(--accent); }
+  .day-sub { display: block; font-size: 10px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+  /* Cards */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 11px;
+  }
+  .card.editing { border-color: rgba(245, 158, 11, 0.45); }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .ex-name { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .badges { display: flex; gap: 4px; flex-shrink: 0; }
+  .badge {
+    font-size: 10px; padding: 3px 6px; border-radius: 6px;
+    background: var(--card-sub); color: var(--muted); font-weight: 600; white-space: nowrap;
+  }
+  .badge.rest { color: #93c5fd; background: var(--accent-dim); }
+  .last-perf { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .last-perf b { color: #cbd5e1; font-weight: 600; }
+  .hint { font-size: 11px; color: var(--yellow); margin-bottom: 10px; line-height: 1.35; }
+
+  /* Weight Row */
+  .weight-panel {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--bg); padding: 8px 10px; border-radius: 10px; margin-bottom: 10px;
+  }
+  .weight-meta { display: flex; flex-direction: column; gap: 2px; }
+  .weight-label { font-size: 11px; color: var(--muted); }
+  .weight-total { font-size: 11px; color: #93c5fd; font-weight: 600; }
+  .weight-acts { display: flex; align-items: center; gap: 5px; }
+  .btn-step {
+    background: var(--card-sub); border: 1px solid var(--border); color: var(--text);
+    min-width: 38px; padding: 0 7px; height: 34px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .btn-step:active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .weight-input {
+    width: 66px; height: 34px; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); text-align: center; font-size: 16px; font-weight: 700;
+    border-radius: 8px; -webkit-appearance: none;
+  }
+
+  /* Sets Grid */
+  .sets-grid { display: grid; gap: 7px; }
+  .sets-grid.cols-1 { grid-template-columns: 1fr; }
+  .sets-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .sets-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .set-chip {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 10px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: 0.15s;
+  }
+  .set-chip.checked { background: var(--green-dim); border-color: var(--green); }
+  .set-title { font-size: 12px; font-weight: 600; }
+  .set-reps { font-size: 10px; color: var(--muted); display: block; margin-top: 1px; }
+  .set-chip.checked .set-reps { color: #a7f3d0; }
+  .check-dot {
+    width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted);
+    display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0;
+  }
+  .set-chip.checked .check-dot { background: var(--green); border-color: var(--green); color: #052e16; font-weight: 800; }
+
+  /* Edit Toolbar inside card */
+  .edit-bar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+  }
+  .edit-group { display: flex; align-items: center; gap: 5px; }
+  .mini-btn {
+    background: var(--card-sub); border: 1px solid var(--border); color: var(--text);
+    padding: 0 9px; height: 30px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .mini-btn.danger { color: var(--red); border-color: rgba(239, 68, 68, 0.35); background: var(--red-dim); }
+  .sets-counter { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .sets-counter b { color: var(--text); min-width: 14px; text-align: center; }
+
+  /* Buttons */
+  .btn-primary {
+    width: 100%; background: var(--accent); color: #fff; border: none;
+    padding: 13px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-primary:active { opacity: 0.88; }
+  .btn-green {
+    width: 100%; background: var(--green); color: #042f1e; border: none;
+    padding: 13px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn-outline {
+    width: 100%; background: transparent; color: var(--muted);
+    border: 1px dashed var(--border); padding: 11px; border-radius: 12px;
+    font-size: 12px; font-weight: 600; cursor: pointer; margin-top: 8px;
+  }
+  .btn-add-day {
+    width: 100%; background: var(--accent-dim); color: #60a5fa;
+    border: 1px dashed var(--accent); padding: 12px; border-radius: 12px;
+    font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 12px;
+  }
+
+  /* History */
+  .hist-item {
+    display: flex; justify-content: space-between; font-size: 12px;
+    padding: 5px 0; border-bottom: 1px solid rgba(36, 41, 56, 0.6);
+  }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-meta { color: var(--muted); font-size: 11px; }
+  .empty-state {
+    text-align: center; color: var(--muted); font-size: 13px;
+    padding: 28px 16px; background: var(--card); border: 1px dashed var(--border);
+    border-radius: 14px; margin-bottom: 12px;
+  }
+
+  /* Modal / Bottom Sheet */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    width: 100%; max-width: 580px; max-height: 86vh; overflow-y: auto;
+    background: var(--card); border-top: 1px solid var(--border);
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .close-btn {
+    background: var(--card-sub); border: 1px solid var(--border); color: var(--muted);
+    width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer;
+  }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .input-el {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 10px 11px; border-radius: 9px; font-size: 16px;
+    -webkit-appearance: none;
+  }
+  .picker-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 10px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 7px; cursor: pointer;
+  }
+  .picker-item:active { border-color: var(--accent); background: var(--accent-dim); }
+
+  /* Toast */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+    background: #1e293b; color: #f8fafc; border: 1px solid var(--border);
+    padding: 9px 16px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    z-index: 120; transition: 0.25s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Bottom Nav */
+  nav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(14, 17, 24, 0.94); backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
+  }
+  .nav-btn { text-align: center; color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; }
+  .nav-btn.active { color: #60a5fa; }
+  .nav-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+
+<header id="appHeader">
+  <div class="brand">30/30 <span>v4</span></div>
+  <div class="timer-bar">
+    <button class="icon-btn" id="soundBtn" onclick="toggleSound()" title="Звук таймера">🔔</button>
+    <div class="t-preset" id="pre90" onclick="manualTimer(90)">90с</div>
+    <div class="t-preset active" id="pre120" onclick="manualTimer(120)">120с</div>
+    <div class="t-pill" id="timerPill" onclick="toggleTimer()">02:00</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ТАБ 1: ТРЕНИНГ -->
+  <div id="pane-workout" class="tab-pane active">
+    <div class="top-row">
+      <div class="mode-switch">
+        <div class="mode-btn active" id="mode-home" onclick="setMode('home')">Дома (3 дня)</div>
+        <div class="mode-btn" id="mode-shift" onclick="setMode('shift')">Вахта (2 дня)</div>
+      </div>
+      <button class="edit-toggle" id="editToggleBtn" onclick="toggleEditMode()">Правка</button>
+    </div>
+
+    <div class="day-scroll" id="dayScroll"></div>
+    <div id="editDayActions"></div>
+    <div id="workoutList"></div>
+
+    <div id="workoutFooter">
+      <button class="btn-green" onclick="finishWorkout()">Завершить тренировку</button>
+      <button class="btn-outline" onclick="resetCurrentDay()">Сбросить галочки без сохранения</button>
+    </div>
+  </div>
+
+  <!-- ТАБ 2: БАЗА УПРАЖНЕНИЙ -->
+  <div id="pane-db" class="tab-pane">
+    <button class="btn-primary" style="margin-bottom:12px;" onclick="openExerciseModal(null, false)">+ Создать упражнение</button>
+    <div class="day-scroll" id="dbFilterScroll"></div>
+    <div id="dbList"></div>
+  </div>
+
+  <!-- ТАБ 3: ИСТОРИЯ И БЭКАП -->
+  <div id="pane-history" class="tab-pane">
+    <div id="historyList"></div>
+
+    <div class="card">
+      <div class="ex-name" style="margin-bottom:4px;">Резервная копия базы</div>
+      <div class="hist-meta" style="margin-bottom:10px;">Сохраняет программу, веса, заметки и всю историю</div>
+      <div class="field-row" style="margin-bottom:8px;">
+        <button class="btn-step" style="height:38px; width:100%;" onclick="exportFile()">Скачать .json</button>
+        <button class="btn-step" style="height:38px; width:100%;" onclick="document.getElementById('fileImportInput').click()">Загрузить .json</button>
+        <input type="file" id="fileImportInput" accept=".json,application/json" style="display:none" onchange="importFile(event)">
+      </div>
+      <div class="field-row">
+        <button class="btn-outline" style="margin-top:0;" onclick="copyBackupText()">Копировать текст</button>
+        <button class="btn-outline" style="margin-top:0;" onclick="pasteBackupText()">Вставить текст</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- МОДАЛКА: ДОБАВИТЬ В ДЕНЬ -->
+<div class="modal-backdrop" id="pickerModal" onclick="if(event.target===this) closePicker()">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title">Добавить в тренировку</div>
+      <button class="close-btn" onclick="closePicker()">×</button>
+    </div>
+    <button class="btn-add-day" onclick="closePicker(); openExerciseModal(null, true);">+ Создать новое и добавить сюда</button>
+    <div class="day-scroll" id="pickerFilterScroll"></div>
+    <div id="pickerList"></div>
+  </div>
+</div>
+
+<!-- МОДАЛКА: СОЗДАТЬ / РЕДАКТИРОВАТЬ УПРАЖНЕНИЕ -->
+<div class="modal-backdrop" id="exModal" onclick="if(event.target===this) closeExerciseModal()">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <div class="modal-title" id="exModalTitle">Упражнение</div>
+      <button class="close-btn" onclick="closeExerciseModal()">×</button>
+    </div>
+    <div class="field">
+      <label>Название</label>
+      <input type="text" id="fName" class="input-el" placeholder="Например: Жим штанги под углом">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Группа мышц</label>
+        <select id="fGroup" class="input-el">
+          <option value="Грудь">Грудь</option>
+          <option value="Плечи">Плечи</option>
+          <option value="Спина">Спина</option>
+          <option value="Ноги">Ноги</option>
+          <option value="Бицепс">Бицепс</option>
+          <option value="Трицепс">Трицепс</option>
+          <option value="Кор">Кор</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Тип веса</label>
+        <select id="fWeightType" class="input-el" onchange="toggleBarField()">
+          <option value="full">Полный вес</option>
+          <option value="side">На одну сторону</option>
+          <option value="counter">Противовес</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Рабочий вес (кг)</label>
+        <input type="number" id="fWeight" class="input-el" step="0.25" value="20">
+      </div>
+      <div class="field" id="barWeightWrap" style="display:none;">
+        <label>Вес грифа (кг)</label>
+        <select id="fBarWeight" class="input-el">
+          <option value="20">20 кг (Олимпийский)</option>
+          <option value="10">10 кг (EZ / Короткий)</option>
+          <option value="0">Не учитывать</option>
+        </select>
+      </div>
+      <div class="field" id="stepFieldWrap">
+        <label>Шаг кнопок (± кг)</label>
+        <select id="fStep" class="input-el">
+          <option value="1.25">1.25 кг</option>
+          <option value="2.5" selected>2.5 кг</option>
+          <option value="5">5 кг</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Подходов</label>
+        <select id="fSets" class="input-el">
+          <option value="1">1 подход</option>
+          <option value="2">2 подхода</option>
+          <option value="3" selected>3 подхода</option>
+          <option value="4">4 подхода</option>
+          <option value="5">5 подходов</option>
+          <option value="6">6 подходов</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Повторения</label>
+        <input type="text" id="fReps" class="input-el" placeholder="8-10" value="10-12">
+      </div>
+    </div>
+    <div class="field">
+      <label>Автотаймер отдыха</label>
+      <select id="fRest" class="input-el">
+        <option value="120">120 сек (Базовое)</option>
+        <option value="90">90 сек (Изоляция)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Заметка (сиденье, угол, техника)</label>
+      <input type="text" id="fNote" class="input-el" placeholder="Например: Скамья 30°, высота 4">
+    </div>
+    <button class="btn-primary" style="margin-top:6px;" onclick="saveExerciseModal()">Сохранить</button>
+    <button class="btn-outline" id="fDeleteBtn" style="color:var(--red); border-color:rgba(239,68,68,0.35); display:none;" onclick="deleteExercisePermanent()">Удалить из базы навсегда</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<nav>
+  <div class="nav-btn active" onclick="switchTab('workout', this)">
+    <span class="nav-icon">🏋️‍♂️</span>Тренинг
+  </div>
+  <div class="nav-btn" onclick="switchTab('db', this)">
+    <span class="nav-icon">📋</span>Упражнения
+  </div>
+  <div class="nav-btn" onclick="switchTab('history', this)">
+    <span class="nav-icon">📅</span>История
+  </div>
+</nav>
+
+<script>
+const DB_KEY = 'vankor_ppl_v4';
+const GROUPS = ['Все', 'Грудь', 'Плечи', 'Спина', 'Ноги', 'Бицепс', 'Трицепс', 'Кор'];
+
+const defaultExercises = [
+  // ПОНЕДЕЛЬНИК (ЖИМ)
+  { id: 'p_db_bench', name: 'Жим гантелей лёжа', group: 'Грудь', weight: 25, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '8-10', rest: 120, note: 'Лопатки сведены, запас 1–2 повт' },
+  { id: 'p_bb_incline', name: 'Жим штанги под углом 30°', group: 'Грудь', weight: 15, weightType: 'side', barWeight: 20, step: 1.25, sets: 3, reps: '10-12', rest: 120, note: 'Скамья 30°, локти под 45°, 2–3 см до ключицы' },
+  { id: 'p_cable_low', name: 'Кроссовер снизу вверх', group: 'Грудь', weight: 10, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '12', rest: 90, note: 'Плавное сведение, без залома плеч' },
+  { id: 'p_db_press', name: 'Жим гантелей сидя на плечи', group: 'Плечи', weight: 17.5, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '10', rest: 120, note: 'Спинка ~80°, не прогибать поясницу' },
+  { id: 'p_db_lateral', name: 'Махи гантелями стоя', group: 'Плечи', weight: 12.5, weightType: 'full', barWeight: 0, step: 1.25, sets: 3, reps: '12-15', rest: 90, note: 'Локти ведут движение, строго до параллели' },
+  { id: 'p_tri_cable', name: 'Разгибание на трицепс (канат)', group: 'Трицепс', weight: 49, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '12', rest: 90, note: 'Локти прижаты, разводить концы внизу' },
+
+  // СРЕДА (ТЯГА)
+  { id: 't_pullup_grav', name: 'Подтягивания в гравитроне', group: 'Спина', weight: 56, weightType: 'counter', barWeight: 0, step: 5, sets: 3, reps: '8-10', rest: 120, note: 'Тянуть локти вниз к ребрам' },
+  { id: 't_seated_row', name: 'Тяга блока к поясу сидя', group: 'Спина', weight: 55, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '10-12', rest: 120, note: 'Пауза 1 сек при сведении лопаток' },
+  { id: 't_one_arm_row', name: 'Тяга гантели с упором о скамью', group: 'Спина', weight: 17.5, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '10-12', rest: 90, note: 'Тянуть к поясу, спина ровная' },
+  { id: 't_face_pull', name: 'Тяга каната к лицу (Face Pull)', group: 'Плечи', weight: 25, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '15', rest: 90, note: 'Задняя дельта, разводить кисти к ушам' },
+  { id: 't_bb_curl', name: 'Штанга на бицепс стоя', group: 'Бицепс', weight: 15, weightType: 'side', barWeight: 10, step: 1.25, sets: 3, reps: '8-10', rest: 90, note: 'Без раскачки спиной, локти у ребер' },
+  { id: 't_hammer_curl', name: 'Гантели «Молот» стоя', group: 'Бицепс', weight: 20, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '10-12', rest: 90, note: 'Нейтральный хват' },
+  { id: 't_hyper', name: 'Гиперэкстензия', group: 'Кор', weight: 0, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '15', rest: 90, note: 'Строго в конце, подъем до прямой линии' },
+
+  // ПЯТНИЦА (НОГИ)
+  { id: 'l_leg_curl', name: 'Сгибание ног в тренажёре', group: 'Ноги', weight: 52, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '12', rest: 90, note: 'Первым: разогрев коленных суставов' },
+  { id: 'l_leg_press', name: 'Жим ногами в платформе', group: 'Ноги', weight: 90, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '10-12', rest: 120, note: 'Таз прижат, колени в замок не выпрямлять' },
+  { id: 'l_hack_squat', name: 'Гакк-присед в тренажёре', group: 'Ноги', weight: 70, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '10', rest: 120, note: 'Плавный спуск без отбива' },
+  { id: 'l_leg_ext', name: 'Разгибание ног сидя', group: 'Ноги', weight: 55, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '12', rest: 90, note: 'Фиксация наверху 1 сек' },
+  { id: 'l_calves', name: 'Икроножные стоя в тренажёре', group: 'Ноги', weight: 130, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '15', rest: 90, note: 'Пауза в нижней точке растяжки' },
+  { id: 'l_shrugs', name: 'Шраги с гантелями', group: 'Кор', weight: 30, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '12-15', rest: 90, note: 'Строго вверх-вниз, без вращений' },
+
+  // РЕЗЕРВ В БАЗЕ
+  { id: 'r_pec_deck', name: 'Станок Pec Deck (бабочка)', group: 'Грудь', weight: 52, weightType: 'full', barWeight: 0, step: 5, sets: 3, reps: '12', rest: 90, note: 'Рукояти строго на уровне середины груди' },
+  { id: 'r_db_incline', name: 'Жим гантелей под углом', group: 'Грудь', weight: 20, weightType: 'full', barWeight: 0, step: 2.5, sets: 3, reps: '10', rest: 120, note: 'Скамья 30°' },
+  { id: 'r_bb_press', name: 'Штанга сидя на плечи', group: 'Плечи', weight: 20, weightType: 'side', barWeight: 20, step: 1.25, sets: 3, reps: '8-10', rest: 120, note: 'Контроль поясницы и дыхания' },
+  { id: 'r_dips', name: 'Брусья в гравитроне', group: 'Трицепс', weight: 56, weightType: 'counter', barWeight: 0, step: 5, sets: 3, reps: '8-10', rest: 120, note: 'Без боли в локтях' },
+  { id: 'r_tri_over', name: 'Трицепс из-за головы (блок/гантель)', group: 'Трицепс', weight: 25, weightType: 'full', barWeight: 0, step: 2.5, sets: 2, reps: '12', rest: 90, note: 'Длинная головка трицепса' },
+  { id: 'r_scott', name: 'Бицепс на скамье Скотта', group: 'Бицепс', weight: 10, weightType: 'side', barWeight: 10, step: 1.25, sets: 3, reps: '10', rest: 90, note: 'Без полного разгибания внизу' }
+];
+
+const defaultPlans = {
+  home: [
+    { id: 'd_push', title: 'ПН: Жим', desc: 'Грудь · Плечи · Триц', items: ['p_db_bench', 'p_bb_incline', 'p_cable_low', 'p_db_press', 'p_db_lateral', 'p_tri_cable'] },
+    { id: 'd_pull', title: 'СР: Тяга', desc: 'Спина · Дельта · Биц', items: ['t_pullup_grav', 't_seated_row', 't_one_arm_row', 't_face_pull', 't_bb_curl', 't_hammer_curl', 't_hyper'] },
+    { id: 'd_legs', title: 'ПТ: Ноги', desc: 'Колени · Ноги · Шраги', items: ['l_leg_curl', 'l_leg_press', 'l_hack_squat', 'l_leg_ext', 'l_calves', 'l_shrugs'] }
+  ],
+  shift: [
+    { id: 's_a', title: 'Сессия А', desc: 'Фулбоди · RPE 7', items: ['p_db_bench', 't_one_arm_row', 'p_db_press', 't_face_pull', 't_bb_curl'] },
+    { id: 's_b', title: 'Сессия Б', desc: 'Фулбоди · RPE 7', items: ['l_leg_press', 't_pullup_grav', 'p_bb_incline', 'p_tri_cable', 't_hyper'] }
+  ]
+};
+
+let app = {
+  mode: 'home',
+  dayIdx: 0,
+  dbFilter: 'Все',
+  soundEnabled: true,
+  exercises: JSON.parse(JSON.stringify(defaultExercises)),
+  plans: JSON.parse(JSON.stringify(defaultPlans)),
+  completedSets: {},
+  lastPerf: {},
+  history: []
+};
+
+let editMode = false;
+let pickerFilter = 'Все';
+let modalEditId = null;
+let modalAddToCurrentDay = false;
+
+function esc(str) {
+  return String(str ?? '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      app = { ...app, ...parsed };
+    }
+  } catch (e) { console.error(e); }
+}
+
+function saveState() {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(app)); } catch (e) { console.error(e); }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+/* --- AUDIO & TIMER --- */
+let audioCtx = null;
+let timerInt = null;
+let timerEnd = 0;
+let timerDuration = 120;
+
+function unlockAudio() {
+  if (!app.soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+
+function playBeep() {
+  if (!app.soundEnabled) return;
+  try {
+    unlockAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    [880, 1174.66].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      gain.gain.setValueAtTime(0.001, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.16 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.14);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.15);
+    });
+  } catch (e) {}
+}
+
+function toggleSound() {
+  app.soundEnabled = !app.soundEnabled;
+  if (app.soundEnabled) unlockAudio();
+  renderSoundBtn();
+  saveState();
+  showToast(app.soundEnabled ? 'Звук таймера включён' : 'Звук таймера выключен');
+}
+
+function renderSoundBtn() {
+  const b = document.getElementById('soundBtn');
+  b.textContent = app.soundEnabled ? '🔔' : '🔕';
+  b.classList.toggle('muted', !app.soundEnabled);
+}
+
+function formatSec(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function updatePresetHighlight(sec) {
+  document.getElementById('pre90').classList.toggle('active', sec === 90);
+  document.getElementById('pre120').classList.toggle('active', sec === 120);
+}
+
+function manualTimer(sec) {
+  unlockAudio();
+  timerDuration = sec;
+  updatePresetHighlight(sec);
+  startTimer(sec);
+}
+
+function startTimer(sec) {
+  unlockAudio();
+  clearInterval(timerInt);
+  timerDuration = sec;
+  updatePresetHighlight(sec);
+  timerEnd = Date.now() + sec * 1000;
+  const pill = document.getElementById('timerPill');
+  pill.classList.remove('done');
+  pill.classList.add('running');
+  document.getElementById('appHeader').classList.remove('flash');
+  tickTimer();
+  timerInt = setInterval(tickTimer, 400);
+}
+
+function tickTimer() {
+  const left = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+  const pill = document.getElementById('timerPill');
+  if (left > 0) {
+    pill.textContent = formatSec(left);
+  } else {
+    clearInterval(timerInt);
+    timerInt = null;
+    pill.classList.remove('running');
+    pill.classList.add('done');
+    pill.textContent = 'Готов!';
+    document.getElementById('appHeader').classList.add('flash');
+    playBeep();
+  }
+}
+
+function toggleTimer() {
+  unlockAudio();
+  const pill = document.getElementById('timerPill');
+  if (timerInt) {
+    clearInterval(timerInt);
+    timerInt = null;
+    pill.classList.remove('running', 'done');
+    pill.textContent = formatSec(timerDuration);
+  } else {
+    startTimer(timerDuration);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && timerInt) tickTimer();
+});
+
+/* --- NAVIGATION --- */
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('pane-' + tab).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  if (tab === 'db') renderDb();
+  if (tab === 'history') renderHistory();
+  if (tab === 'workout') renderWorkout();
+}
+
+function setMode(m) {
+  app.mode = m;
+  app.dayIdx = 0;
+  saveState();
+  renderWorkout();
+}
+
+function selectDay(idx) {
+  app.dayIdx = idx;
+  saveState();
+  renderWorkout();
+}
+
+function toggleEditMode() {
+  editMode = !editMode;
+  renderWorkout();
+}
+
+/* --- WORKOUT RENDER --- */
+function getWeightLabelHtml(ex) {
+  if (ex.weightType === 'side') {
+    const bar = Number(ex.barWeight) || 0;
+    const total = Math.round((Number(ex.weight) * 2 + bar) * 100) / 100;
+    return `
+      <span class="weight-label">Навеска на сторону (кг)</span>
+      ${bar > 0 ? `<span class="weight-total">Всего с грифом ${bar}: ${total} кг</span>` : `<span class="weight-total">Всего блинов: ${total} кг</span>`}
+    `;
+  }
+  if (ex.weightType === 'counter') {
+    return `
+      <span class="weight-label">Противовес (кг)</span>
+      <span class="weight-total" style="color:var(--yellow);">Меньше = тяжелее</span>
+    `;
+  }
+  return `<span class="weight-label">Рабочий вес (кг)</span>`;
+}
+
+function formatWeightShort(ex) {
+  if (ex.weightType === 'side') return `${ex.weight} кг/бок`;
+  if (ex.weightType === 'counter') return `противовес ${ex.weight} кг`;
+  return `${ex.weight} кг`;
+}
+
+function renderWorkout() {
+  document.getElementById('mode-home').classList.toggle('active', app.mode === 'home');
+  document.getElementById('mode-shift').classList.toggle('active', app.mode === 'shift');
+  const editBtn = document.getElementById('editToggleBtn');
+  editBtn.classList.toggle('active', editMode);
+  editBtn.textContent = editMode ? 'Готово' : 'Правка';
+
+  const days = app.plans[app.mode];
+  if (app.dayIdx >= days.length) app.dayIdx = 0;
+  const activeDay = days[app.dayIdx];
+
+  document.getElementById('dayScroll').innerHTML = days.map((d, i) => `
+    <div class="day-pill ${i === app.dayIdx ? 'active' : ''}" onclick="selectDay(${i})">
+      ${esc(d.title)}
+      <span class="day-sub">${esc(d.desc)}</span>
+    </div>
+  `).join('');
+
+  document.getElementById('editDayActions').innerHTML = editMode
+    ? `<button class="btn-add-day" onclick="openPicker()">+ Добавить упражнение в «${esc(activeDay.title)}»</button>`
+    : '';
+
+  const listEl = document.getElementById('workoutList');
+  if (!activeDay.items.length) {
+    listEl.innerHTML = `<div class="empty-state">В этом дне пока нет упражнений.<br>Нажми «Правка», чтобы добавить.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = activeDay.items.map((exId, idx) => {
+    const ex = app.exercises.find(e => e.id === exId);
+    if (!ex) return '';
+    const prefix = `${app.mode}_${activeDay.id}_${ex.id}`;
+    const setsCount = Math.max(1, Math.min(6, Number(ex.sets) || 3));
+    const colsClass = setsCount === 1 ? 'cols-1' : (setsCount === 2 || setsCount === 4 ? 'cols-2' : 'cols-3');
+    const step = Number(ex.step) || 2.5;
+    const lp = app.lastPerf[ex.id];
+
+    let setsHtml = '';
+    for (let s = 1; s <= setsCount; s++) {
+      const done = !!app.completedSets[`${prefix}_${s}`];
+      setsHtml += `
+        <div class="set-chip ${done ? 'checked' : ''}" onclick="toggleSet('${prefix}_${s}', ${ex.rest || 90})">
+          <div>
+            <div class="set-title">Сет ${s}</div>
+            <span class="set-reps">${esc(ex.reps || '10')} повт</span>
+          </div>
+          <div class="check-dot">${done ? '✓' : ''}</div>
+        </div>
+      `;
+    }
+
+    const editBarHtml = editMode ? `
+      <div class="edit-bar">
+        <div class="edit-group">
+          <button class="mini-btn" onclick="moveInDay(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:0.35"' : ''}>↑</button>
+          <button class="mini-btn" onclick="moveInDay(${idx}, 1)" ${idx === activeDay.items.length - 1 ? 'disabled style="opacity:0.35"' : ''}>↓</button>
+          <div class="sets-counter">
+            <span>Сеты:</span>
+            <button class="mini-btn" onclick="changeSets('${ex.id}', -1)">−</button>
+            <b>${setsCount}</b>
+            <button class="mini-btn" onclick="changeSets('${ex.id}', 1)">+</button>
+          </div>
+        </div>
+        <div class="edit-group">
+          <button class="mini-btn" onclick="openExerciseModal('${ex.id}', false)">Изм.</button>
+          <button class="mini-btn danger" onclick="removeFromDay(${idx})">Убрать</button>
+        </div>
+      </div>
+    ` : '';
+
+    return `
+      <div class="card ${editMode ? 'editing' : ''}">
+        <div class="card-top">
+          <div class="ex-name">${esc(ex.name)}</div>
+          <div class="badges">
+            <span class="badge rest">${ex.rest || 90}с</span>
+            <span class="badge">${esc(ex.group)}</span>
+          </div>
+        </div>
+        ${lp ? `<div class="last-perf">Прошлый раз: <b>${esc(lp.weightText)}</b> · ${lp.setsDone} сет. (${esc(lp.date)})</div>` : ''}
+        ${ex.note ? `<div class="hint">${esc(ex.note)}</div>` : ''}
+        <div class="weight-panel">
+          <div class="weight-meta">${getWeightLabelHtml(ex)}</div>
+          <div class="weight-acts">
+            <button class="btn-step" onclick="adjustWeight('${ex.id}', -${step})">−${step}</button>
+            <input type="number" class="weight-input" value="${ex.weight}" step="${step}" onchange="setExactWeight('${ex.id}', this.value)">
+            <button class="btn-step" onclick="adjustWeight('${ex.id}', ${step})">+${step}</button>
+          </div>
+        </div>
+        <div class="sets-grid ${colsClass}">${setsHtml}</div>
+        ${editBarHtml}
+      </div>
+    `;
+  }).join('');
+}
+
+function adjustWeight(id, delta) {
+  const ex = app.exercises.find(e => e.id === id);
+  if (!ex) return;
+  ex.weight = Math.max(0, Math.round((Number(ex.weight) + delta) * 100) / 100);
+  saveState();
+  renderWorkout();
+  if (document.getElementById('pane-db').classList.contains('active')) renderDb();
+}
+
+function setExactWeight(id, val) {
+  const ex = app.exercises.find(e => e.id === id);
+  if (!ex) return;
+  const parsed = parseFloat(String(val).replace(',', '.'));
+  ex.weight = isNaN(parsed) ? 0 : Math.max(0, parsed);
+  saveState();
+  renderWorkout();
+}
+
+function toggleSet(key, restSec) {
+  unlockAudio();
+  app.completedSets[key] = !app.completedSets[key];
+  if (app.completedSets[key]) startTimer(restSec || 90);
+  saveState();
+  renderWorkout();
+}
+
+function changeSets(exId, delta) {
+  const ex = app.exercises.find(e => e.id === exId);
+  if (!ex) return;
+  ex.sets = Math.max(1, Math.min(6, (Number(ex.sets) || 3) + delta));
+  saveState();
+  renderWorkout();
+}
+
+function moveInDay(idx, dir) {
+  const items = app.plans[app.mode][app.dayIdx].items;
+  const target = idx + dir;
+  if (target < 0 || target >= items.length) return;
+  [items[idx], items[target]] = [items[target], items[idx]];
+  saveState();
+  renderWorkout();
+}
+
+function removeFromDay(idx) {
+  app.plans[app.mode][app.dayIdx].items.splice(idx, 1);
+  saveState();
+  renderWorkout();
+}
+
+function finishWorkout() {
+  const activeDay = app.plans[app.mode][app.dayIdx];
+  const now = new Date();
+  const dateStr = `${String(now.getDate()).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}`;
+  const loggedItems = [];
+
+  activeDay.items.forEach(exId => {
+    const ex = app.exercises.find(e => e.id === exId);
+    if (!ex) return;
+    const prefix = `${app.mode}_${activeDay.id}_${ex.id}`;
+    const setsTotal = Math.max(1, Math.min(6, Number(ex.sets) || 3));
+    let setsDone = 0;
+    for (let s = 1; s <= setsTotal; s++) {
+      if (app.completedSets[`${prefix}_${s}`]) setsDone++;
+    }
+    if (setsDone > 0) {
+      const weightText = formatWeightShort(ex);
+      loggedItems.push({ name: ex.name, weightText, setsDone, setsTotal });
+      app.lastPerf[ex.id] = { weightText, setsDone, date: dateStr };
+    }
+  });
+
+  if (!loggedItems.length) {
+    showToast('Отметь хотя бы один подход');
+    return;
+  }
+
+  app.history.unshift({
+    id: 'h_' + Date.now(),
+    date: dateStr,
+    dayTitle: activeDay.title,
+    modeLabel: app.mode === 'home' ? 'Дома' : 'Вахта',
+    items: loggedItems
+  });
+  if (app.history.length > 60) app.history.length = 60;
+
+  clearDayChecks(activeDay);
+  saveState();
+  renderWorkout();
+  showToast('Тренировка сохранена в историю');
+}
+
+function clearDayChecks(dayObj) {
+  dayObj.items.forEach(exId => {
+    const prefix = `${app.mode}_${dayObj.id}_${exId}_`;
+    Object.keys(app.completedSets).forEach(k => {
+      if (k.startsWith(prefix)) delete app.completedSets[k];
+    });
+  });
+}
+
+function resetCurrentDay() {
+  const activeDay = app.plans[app.mode][app.dayIdx];
+  clearDayChecks(activeDay);
+  saveState();
+  renderWorkout();
+  showToast('Галочки сброшены');
+}
+
+/* --- PICKER MODAL (ADD TO DAY) --- */
+function openPicker() {
+  pickerFilter = 'Все';
+  renderPicker();
+  document.getElementById('pickerModal').classList.add('open');
+}
+
+function closePicker() {
+  document.getElementById('pickerModal').classList.remove('open');
+}
+
+function renderPicker() {
+  const activeDay = app.plans[app.mode][app.dayIdx];
+  document.getElementById('pickerFilterScroll').innerHTML = GROUPS.map(g => `
+    <div class="day-pill ${pickerFilter === g ? 'active' : ''}" style="min-width:66px; padding:6px;" onclick="pickerFilter='${g}'; renderPicker();">${g}</div>
+  `).join('');
+
+  const available = app.exercises.filter(e =>
+    !activeDay.items.includes(e.id) && (pickerFilter === 'Все' || e.group === pickerFilter)
+  );
+
+  document.getElementById('pickerList').innerHTML = available.length
+    ? available.map(ex => `
+      <div class="picker-item" onclick="addExToDay('${ex.id}')">
+        <div>
+          <div style="font-size:14px; font-weight:600;">${esc(ex.name)}</div>
+          <div class="hist-meta">${esc(ex.group)} · ${esc(formatWeightShort(ex))} · ${ex.sets} сет.</div>
+        </div>
+        <span style="color:var(--accent); font-weight:700; font-size:18px;">+</span>
+      </div>
+    `).join('')
+    : `<div class="empty-state" style="padding:18px;">Все упражнения этой группы уже в тренировке</div>`;
+}
+
+function addExToDay(exId) {
+  app.plans[app.mode][app.dayIdx].items.push(exId);
+  saveState();
+  renderWorkout();
+  renderPicker();
+  showToast('Добавлено в тренировку');
+}
+
+/* --- EXERCISE CREATE/EDIT MODAL --- */
+function toggleBarField() {
+  const isSide = document.getElementById('fWeightType').value === 'side';
+  document.getElementById('barWeightWrap').style.display = isSide ? 'block' : 'none';
+}
+
+function openExerciseModal(exId, addToCurrentDay) {
+  modalEditId = exId;
+  modalAddToCurrentDay = !!addToCurrentDay;
+  const ex = exId ? app.exercises.find(e => e.id === exId) : null;
+
+  document.getElementById('exModalTitle').textContent = ex ? 'Редактировать упражнение' : 'Новое упражнение';
+  document.getElementById('fName').value = ex ? ex.name : '';
+  document.getElementById('fGroup').value = ex ? ex.group : 'Грудь';
+  document.getElementById('fWeightType').value = ex ? (ex.weightType || 'full') : 'full';
+  document.getElementById('fWeight').value = ex ? ex.weight : 20;
+  document.getElementById('fBarWeight').value = ex ? (ex.barWeight ?? 20) : 20;
+  document.getElementById('fStep').value = ex ? String(ex.step || 2.5) : '2.5';
+  document.getElementById('fSets').value = ex ? String(ex.sets || 3) : '3';
+  document.getElementById('fReps').value = ex ? (ex.reps || '10-12') : '10-12';
+  document.getElementById('fRest').value = ex ? String(ex.rest || 90) : '90';
+  document.getElementById('fNote').value = ex ? (ex.note || '') : '';
+  document.getElementById('fDeleteBtn').style.display = ex ? 'block' : 'none';
+
+  toggleBarField();
+  document.getElementById('exModal').classList.add('open');
+}
+
+function closeExerciseModal() {
+  document.getElementById('exModal').classList.remove('open');
+}
+
+function saveExerciseModal() {
+  const name = document.getElementById('fName').value.trim();
+  if (!name) { showToast('Введи название'); return; }
+
+  const payload = {
+    name,
+    group: document.getElementById('fGroup').value,
+    weightType: document.getElementById('fWeightType').value,
+    weight: Math.max(0, parseFloat(document.getElementById('fWeight').value) || 0),
+    barWeight: parseInt(document.getElementById('fBarWeight').value, 10) || 0,
+    step: parseFloat(document.getElementById('fStep').value) || 2.5,
+    sets: parseInt(document.getElementById('fSets').value, 10) || 3,
+    reps: document.getElementById('fReps').value.trim() || '10-12',
+    rest: parseInt(document.getElementById('fRest').value, 10) || 90,
+    note: document.getElementById('fNote').value.trim()
+  };
+
+  if (modalEditId) {
+    const idx = app.exercises.findIndex(e => e.id === modalEditId);
+    if (idx !== -1) app.exercises[idx] = { ...app.exercises[idx], ...payload };
+    showToast('Сохранено');
+  } else {
+    const newId = 'ex_' + Date.now();
+    app.exercises.push({ id: newId, ...payload });
+    if (modalAddToCurrentDay) {
+      app.plans[app.mode][app.dayIdx].items.push(newId);
+    }
+    showToast(modalAddToCurrentDay ? 'Создано и добавлено в день' : 'Добавлено в базу');
+  }
+
+  saveState();
+  closeExerciseModal();
+  renderWorkout();
+  renderDb();
+}
+
+function deleteExercisePermanent() {
+  if (!modalEditId) return;
+  if (!confirm('Удалить упражнение из базы и всех дней?')) return;
+  app.exercises = app.exercises.filter(e => e.id !== modalEditId);
+  ['home', 'shift'].forEach(m => {
+    app.plans[m].forEach(d => {
+      d.items = d.items.filter(id => id !== modalEditId);
+    });
+  });
+  saveState();
+  closeExerciseModal();
+  renderWorkout();
+  renderDb();
+  showToast('Удалено из базы');
+}
+
+/* --- DATABASE TAB --- */
+function renderDb() {
+  document.getElementById('dbFilterScroll').innerHTML = GROUPS.map(g => `
+    <div class="day-pill ${app.dbFilter === g ? 'active' : ''}" style="min-width:66px; padding:6px;" onclick="app.dbFilter='${g}'; renderDb();">${g}</div>
+  `).join('');
+
+  const list = app.dbFilter === 'Все' ? app.exercises : app.exercises.filter(e => e.group === app.dbFilter);
+  document.getElementById('dbList').innerHTML = list.map(ex => {
+    const step = Number(ex.step) || 2.5;
+    return `
+      <div class="card" style="padding:12px;">
+        <div class="card-top" style="margin-bottom:4px;">
+          <div class="ex-name">${esc(ex.name)}</div>
+          <button class="mini-btn" onclick="openExerciseModal('${ex.id}', false)">Изм.</button>
+        </div>
+        <div class="hist-meta" style="margin-bottom:8px;">
+          ${esc(ex.group)} · ${ex.sets}×${esc(ex.reps)} · отдых ${ex.rest || 90}с · шаг ${step} кг
+        </div>
+        <div class="weight-panel" style="margin-bottom:0;">
+          <div class="weight-meta">${getWeightLabelHtml(ex)}</div>
+          <div class="weight-acts">
+            <button class="btn-step" onclick="adjustWeight('${ex.id}', -${step})">−${step}</button>
+            <input type="number" class="weight-input" value="${ex.weight}" step="${step}" onchange="setExactWeight('${ex.id}', this.value)">
+            <button class="btn-step" onclick="adjustWeight('${ex.id}', ${step})">+${step}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* --- HISTORY TAB --- */
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (!app.history.length) {
+    el.innerHTML = `<div class="empty-state">История пока пуста.<br>После подхода нажми «Завершить тренировку» — данные сохранятся здесь.</div>`;
+    return;
+  }
+  el.innerHTML = app.history.map((h, i) => `
+    <div class="card">
+      <div class="card-top">
+        <div>
+          <div class="ex-name">${esc(h.dayTitle)}</div>
+          <div class="hist-meta">${esc(h.date)} · ${esc(h.modeLabel)}</div>
+        </div>
+        <button class="mini-btn danger" onclick="deleteHistory(${i})">×</button>
+      </div>
+      <div style="margin-top:6px;">
+        ${h.items.map(it => `
+          <div class="hist-item">
+            <span>${esc(it.name)}</span>
+            <span style="color:#93c5fd; font-weight:600; white-space:nowrap; margin-left:8px;">${esc(it.weightText)} · ${it.setsDone}/${it.setsTotal}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function deleteHistory(idx) {
+  app.history.splice(idx, 1);
+  saveState();
+  renderHistory();
+}
+
+/* --- BACKUP (FILE + CLIPBOARD) --- */
+function exportFile() {
+  const data = JSON.stringify(app, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  a.href = url;
+  a.download = `forma-30-30-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast('Файл подготовлен');
+}
+
+function importFile(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => applyImport(e.target.result);
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function copyBackupText() {
+  const txt = JSON.stringify(app);
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt).then(() => showToast('База скопирована в буфер'));
+  } else {
+    prompt('Скопируй код базы:', txt);
+  }
+}
+
+function pasteBackupText() {
+  const raw = prompt('Вставь сохранённый JSON:');
+  if (raw) applyImport(raw);
+}
+
+function applyImport(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed.exercises) || !parsed.plans) throw new Error();
+    app = { ...app, ...parsed };
+    saveState();
+    renderSoundBtn();
+    renderWorkout();
+    renderDb();
+    renderHistory();
+    showToast('База восстановлена');
+  } catch (e) {
+    alert('Ошибка формата JSON');
+  }
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+loadState();
+renderSoundBtn();
+renderWorkout();
+</script>
+</body>
+</html>
